@@ -79,7 +79,6 @@ async function main() {
   let mode = 'LAB';
   let panel;
 
-  // Objetivos de interpolación suave
   const targets = {
     curlStrength: params.curlStrength.value,
     curlFrequency: params.curlFrequency.value,
@@ -88,12 +87,9 @@ async function main() {
     radialStrength: params.radialStrength.value,
     pulseStrength: params.pulseStrength.value,
     jitterStrength: params.jitterStrength.value,
-    vortexStrength: params.vortexStrength.value
+    vortexStrength: params.vortexStrength.value,
+    goldFactor: params.goldFactor.value
   };
-
-  // Objetivos de Color
-  const targetColorSlow = new THREE.Color('#222222');
-  const targetColorFast = new THREE.Color('#ffffff');
 
   const applyPreset = (id) => {
     params.radialEnabled.value = 1;
@@ -102,11 +98,9 @@ async function main() {
     params.pulseEnabled.value = 1;
     params.jitterEnabled.value = 1;
 
-    // Si volvemos a los actos principales, restauramos los colores originales
     if (id === 'act1' || id === 'act2' || id === 'act3' || id === 'act4') {
-      targetColorSlow.set('#222222');
-      targetColorFast.set('#ffffff');
-      targets.vortexStrength = 0.0; // Apaga el vórtice extra por defecto
+      targets.goldFactor = 0.0;
+      targets.vortexStrength = 0.0;
     }
 
     if (id === 'act1') {
@@ -179,7 +173,6 @@ async function main() {
     if (event.code === 'KeyE') applyPreset('act3');
     if (event.code === 'KeyR') applyPreset('act4');
 
-    // ACTO V: Transformación a la estética de Crush
     if (event.code === 'KeyT') {
       params.radialEnabled.value = 1;
       targets.radialStrength = 1.5;
@@ -188,16 +181,11 @@ async function main() {
       targets.curlFrequency = 0.6;
       targets.dragCoefficient = 0.12;
       targets.pulseStrength = 2.0;
-      
-      // Cambio de paleta: Azul Naval profundo a Dorado Iridiscente
-      targetColorSlow.set('#0d2340'); 
-      targetColorFast.set('#d4af37'); 
+      targets.goldFactor = 1.0; // Pasa a dorado total
     }
 
-    // MODULADOR EXTRA PARA MOMENTOS LARGOS: Vórtice Toggle
     if (event.code === 'KeyY') {
       params.vortexEnabled.value = 1;
-      // Alterna entre 0 y 3.5 para crear una rotación global
       targets.vortexStrength = targets.vortexStrength === 0.0 ? 3.5 : 0.0; 
     }
 
@@ -232,7 +220,6 @@ async function main() {
 
     const microVariation = Math.sin(elapsedTime * 0.5) * 0.8;
 
-    // LERP de fuerzas físicas
     params.curlStrength.value += ((targets.curlStrength + microVariation) - params.curlStrength.value) * 0.03;
     params.curlFrequency.value += (targets.curlFrequency - params.curlFrequency.value) * 0.03;
     params.dragCoefficient.value += (targets.dragCoefficient - params.dragCoefficient.value) * 0.03;
@@ -241,10 +228,8 @@ async function main() {
     params.pulseStrength.value += (targets.pulseStrength - params.pulseStrength.value) * 0.03;
     params.jitterStrength.value += (targets.jitterStrength - params.jitterStrength.value) * 0.03;
     params.vortexStrength.value += (targets.vortexStrength - params.vortexStrength.value) * 0.03;
-
-    // LERP de Color Dinámico
-    params.colorSlow.value.lerp(targetColorSlow, 0.03);
-    params.colorFast.value.lerp(targetColorFast, 0.03);
+    
+    params.goldFactor.value += (targets.goldFactor - params.goldFactor.value) * 0.03;
 
     renderer.render(fadePlane, camera);
 

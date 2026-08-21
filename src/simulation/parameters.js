@@ -37,8 +37,8 @@ export function createParameters() {
     jitterEnabled: uniform(0.0),
     jitterStrength: uniform(1.5),
 
-    // --- NUEVO: COLORES DINÁMICOS ---
-    colorSlow: uniform(new THREE.Color('#222222')), // Color de trazo base (oscuro)
-    colorFast: uniform(new THREE.Color('#ffffff'))  // Color de aceleración (claro)
+    // --- NUEVO: Control de colores aleatorios a Dorado con la tecla T ---
+    goldFactor: uniform(0.0),
+    goldColor: uniform(new THREE.Color('#d4af37'))
   };
 }
