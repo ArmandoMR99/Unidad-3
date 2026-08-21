@@ -2,35 +2,25 @@ import * as THREE from 'three/webgpu';
 import {
   Fn,
   If,
-  atan,
-  color,
-  cos,
-  float,
-  hash,
   instanceIndex,
   instancedArray,
   max,
   mix,
   mod,
-  round,
-  sin,
-  sqrt,
   step,
   uint,
   uv,
-  vec2,
   vec3,
-  vec4
+  vec4,
+  sin,
+  cos,
+  hash
 } from 'three/tsl';
 
 export function createSimulation({ renderer, scene, params, count = 131072 }) {
-  // STATE -----------------------------------------------------------------
-  // Each particle owns position and velocity. The arrays live in GPU storage.
   const positionBuffer = instancedArray(count, 'vec3');
   const velocityBuffer = instancedArray(count, 'vec3');
 
-  // INITIALIZATION --------------------------------------------------------
-  // A compute pass writes the initial state for every particle in parallel.
   const initParticles = Fn(() => {
     const i = instanceIndex;
     const p = positionBuffer.element(i);
@@ -42,101 +32,71 @@ export function createSimulation({ renderer, scene, params, count = 131072 }) {
     const r4 = hash(i.add(uint(53)));
     const r5 = hash(i.add(uint(71)));
     const r6 = hash(i.add(uint(89)));
-    const rGroup = hash(i.add(uint(97)));
 
-    // --- FORMA: disco grande con agujero + mini círculo dentro del agujero ---
-    const outerRadius = params.boundsSize.mul(0.45);
-    const innerRadius = outerRadius.mul(0.35);
-    const miniRadius = innerRadius.mul(0.4);
-    const miniFraction = 0.12;
-
-    const angle = r2.mul(Math.PI * 2);
-
-    const innerSq = innerRadius.mul(innerRadius);
-    const outerSq = outerRadius.mul(outerRadius);
-    const ringRadius = sqrt(mix(innerSq, outerSq, r1));
-
-    const miniAreaRadius = miniRadius.mul(sqrt(r1));
-
-    const isMini = float(1.0).sub(step(miniFraction, rGroup));
-    const radius = mix(ringRadius, miniAreaRadius, isMini);
-
-    const x = radius.mul(cos(angle));
-    const y = radius.mul(sin(angle));
-    const z = r3.sub(0.5).mul(outerRadius.mul(0.04));
-
-    p.assign(vec3(x, y, z));
+    p.assign(vec3(r1, r2, r3).sub(0.5).mul(params.boundsSize.mul(0.45)));
     v.assign(vec3(r4, r5, r6).sub(0.5).mul(params.initialSpeed));
   })().compute(count).setName('Initialize Particles');
 
-  // UPDATE / COMPUTE SHADER ----------------------------------------------
-  // This is the conceptual heart of the project:
-  // state -> forces -> acceleration -> velocity -> position.
   const updateParticles = Fn(() => {
-  const p = positionBuffer.element(instanceIndex);
-  const v = velocityBuffer.element(instanceIndex);
+    const p = positionBuffer.element(instanceIndex);
+    const v = velocityBuffer.element(instanceIndex);
 
-  const dt = params.dt.mul(params.timeScale);
-  const force = vec3(0.0).toVar();
+    const dt = params.dt.mul(params.timeScale);
+    const force = vec3(0.0).toVar();
 
-  // 1) NÚCLEO HIPNÓTICO: viento + radial + vórtice, escalado por "energy"
-  force.addAssign(params.wind.mul(params.windEnabled));
+    // 1) CONSTANT / WIND FORCE
+    force.addAssign(params.wind.mul(params.windEnabled));
 
-  const toAttractor = params.attractor.sub(p);
-  const distance = max(toAttractor.length(), params.softening);
-  const radialDirection = toAttractor.div(distance);
-  const radialForce = radialDirection
-    .mul(params.radialStrength)
-    .div(distance.pow(2))
-    .mul(params.radialEnabled);
-  force.addAssign(radialForce);
+    // 2) RADIAL FORCE
+    const toAttractor = params.attractor.sub(p);
+    const distance = max(toAttractor.length(), params.softening);
+    const radialDirection = toAttractor.div(distance);
+    const radialForce = radialDirection
+      .mul(params.radialStrength)
+      .div(distance.pow(2))
+      .mul(params.radialEnabled);
+    force.addAssign(radialForce);
 
-  const zAxis = vec3(0.0, 0.0, 1.0);
-  const tangent = zAxis.cross(radialDirection);
-  force.addAssign(tangent.mul(params.vortexStrength).mul(params.vortexEnabled));
+    // 3) VORTEX FORCE
+    const zAxis = vec3(0.0, 0.0, 1.0);
+    const tangent = zAxis.cross(radialDirection);
+    force.addAssign(tangent.mul(params.vortexStrength).mul(params.vortexEnabled));
 
-  // "energy" escala SOLO el núcleo hipnótico (viento+radial+vórtice).
-  // Subir energy = subidón. Bajar energy = pasajes suaves.
-  force.mulAssign(params.energy);
+    // 4) LINEAR DRAG
+    force.addAssign(v.mul(params.dragCoefficient).mul(params.dragEnabled).mul(-1.0));
 
-  // 2) MODO AGUDO / TUTTING: cuantiza la dirección de la fuerza en el plano XY
-  // hacia la grilla angular más cercana, mezclado por quantizeAmount (0..1).
-  const forceMag = max(force.xy.length(), 0.0001);
-  const organicDir = force.xy.div(forceMag);
+    // 5) CURL NOISE
+    const t = params.time.mul(params.curlSpeed);
+    const nx = sin(p.y.mul(params.curlFrequency).add(t));
+    const ny = cos(p.x.mul(params.curlFrequency).add(t));
+    const curlForce = vec3(nx, ny, 0.0).mul(params.curlStrength).mul(params.curlEnabled);
+    force.addAssign(curlForce);
 
-  const forceAngle = atan(force.y, force.x);
-  const segmentAngle = float(Math.PI * 2).div(params.quantizeSegments);
-  const snappedAngle = round(forceAngle.div(segmentAngle)).mul(segmentAngle);
-  const snappedDir = vec2(cos(snappedAngle), sin(snappedAngle));
+    // 6) PULSO RÍTMICO
+    const pulseWave = sin(params.time.mul(params.pulseFrequency)).mul(params.pulseStrength);
+    const pulseForce = radialDirection.mul(pulseWave).mul(params.pulseEnabled);
+    force.addAssign(pulseForce);
 
-  const blendedDir = mix(organicDir, snappedDir, params.quantizeAmount);
-  force.assign(vec3(blendedDir.mul(forceMag), force.z));
+    // 7) DISPERSIÓN CAÓTICA / JITTER
+    const jx = hash(instanceIndex.add(uint(17))).sub(0.5);
+    const jy = hash(instanceIndex.add(uint(31))).sub(0.5);
+    const jitterForce = vec3(jx, jy, 0.0).mul(params.jitterStrength).mul(params.jitterEnabled);
+    force.addAssign(jitterForce);
 
-  // 3) DRAG (no afectado por "energy": actúa como freno natural del sistema)
-  force.addAssign(v.mul(params.dragCoefficient).mul(params.dragEnabled).mul(-1.0));
+    // INTEGRATION 
+    v.addAssign(force.mul(dt));
 
-  // INTEGRACIÓN --------------------------------------------------------
-  v.addAssign(force.mul(dt));
+    const speed = v.length();
+    If(speed.greaterThan(params.maxSpeed), () => {
+      v.assign(v.normalize().mul(params.maxSpeed));
+    });
 
-  // 4) BOOM: impulso instantáneo, NO integrado con dt, NO persistente.
-  const fromCenter = p;
-  const boomDist = max(fromCenter.length(), params.softening);
-  const boomDir = fromCenter.div(boomDist);
-  v.addAssign(boomDir.mul(params.boomStrength).mul(params.boomPulse));
+    p.addAssign(v.mul(dt));
 
-  const speed = v.length();
-  If(speed.greaterThan(params.maxSpeed), () => {
-    v.assign(v.normalize().mul(params.maxSpeed));
-  });
+    const half = params.boundsSize.mul(0.5);
+    p.assign(mod(p.add(half), params.boundsSize).sub(half));
+  })().compute(count).setName('Update Particles');
 
-  p.addAssign(v.mul(dt));
-
-  const half = params.boundsSize.mul(0.5);
-  p.assign(mod(p.add(half), params.boundsSize).sub(half));
-})().compute(count).setName('Update Particles');
-
-  // RENDER ---------------------------------------------------------------
-  // Rendering does not recompute the physics. It consumes the GPU state.
   const material = new THREE.SpriteNodeMaterial({
     blending: THREE.AdditiveBlending,
     depthWrite: false,
@@ -146,15 +106,13 @@ export function createSimulation({ renderer, scene, params, count = 131072 }) {
   material.positionNode = positionBuffer.toAttribute();
   material.scaleNode = params.particleSize;
 
+  // --- NUEVO: Interpolación de colores dinámicos ---
   material.colorNode = Fn(() => {
     const speed = velocityBuffer.toAttribute().length();
     const t = speed.div(params.maxSpeed).clamp(0.0, 1.0);
-    const slow = color('#46a6ff');
-    const fast = color('#ffb35a');
-    return vec4(mix(slow, fast, t), 1.0);
+    return vec4(mix(params.colorSlow, params.colorFast, t), 1.0);
   })();
 
-  // Circular sprite mask, avoiding visible square planes.
   material.opacityNode = step(uv().xy.sub(0.5).length(), 0.5);
 
   const geometry = new THREE.PlaneGeometry(1, 1);

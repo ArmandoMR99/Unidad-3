@@ -1,8 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 
-// Uniforms are CPU-side values that TSL exposes to the GPU.
-// Changing .value does not rebuild the compute shader.
 export function createParameters() {
   return {
     dt: uniform(1 / 60),
@@ -26,15 +24,21 @@ export function createParameters() {
     dragEnabled: uniform(1.0),
     dragCoefficient: uniform(0.12),
 
-    // --- NUEVO: control macro de intensidad ("subidón" / "suave") ---
-    energy: uniform(1.0), // 0 = casi apagado, 1 = estado normal, >1 = subidón
+    curlEnabled: uniform(1.0),
+    curlStrength: uniform(2.5),
+    curlFrequency: uniform(1.2),
+    curlSpeed: uniform(1.0),
+    time: uniform(0.0),
 
-    // --- NUEVO: modo agudo / tutting, parcialmente cuantizado ---
-    quantizeAmount: uniform(0.0), // 0 = orgánico, 1 = totalmente cuantizado
-    quantizeSegments: uniform(8.0), // nº de direcciones de la grilla angular
+    pulseEnabled: uniform(0.0),
+    pulseStrength: uniform(2.0),
+    pulseFrequency: uniform(3.0),
 
-    // --- NUEVO: boom, impulso instantáneo no persistente ---
-    boomStrength: uniform(4.0),
-    boomPulse: uniform(0.0) // 0 en reposo; se pone en 1 por un solo frame al disparar
+    jitterEnabled: uniform(0.0),
+    jitterStrength: uniform(1.5),
+
+    // --- NUEVO: COLORES DINÁMICOS ---
+    colorSlow: uniform(new THREE.Color('#222222')), // Color de trazo base (oscuro)
+    colorFast: uniform(new THREE.Color('#ffffff'))  // Color de aceleración (claro)
   };
 }

@@ -85,9 +85,12 @@ export function createLabPanel({ params, onReset, onPreset, onModeChange, onPaus
     dragCoefficient: params.dragCoefficient.value,
     windX: params.wind.value.x,
     windY: params.wind.value.y,
-    energy: params.energy.value,
-    quantizeAmount: params.quantizeAmount.value,
-    quantizeSegments: params.quantizeSegments.value
+    curlStrength: params.curlStrength.value,
+    curlFrequency: params.curlFrequency.value,
+    curlSpeed: params.curlSpeed.value,
+    pulseStrength: params.pulseStrength.value,
+    pulseFrequency: params.pulseFrequency.value,
+    jitterStrength: params.jitterStrength.value
   };
 
   refreshers.push(rangeRow(sim, 'timeScale', state, 'timeScale', 0, 2, 0.01, (v) => params.timeScale.value = v, () => params.timeScale.value));
@@ -96,39 +99,40 @@ export function createLabPanel({ params, onReset, onPreset, onModeChange, onPaus
 
   const force = document.createElement('div');
   force.className = 'group';
-  force.innerHTML = '<h2>Fuerzas</h2>';
+  force.innerHTML = '<h2>Fuerzas Coreográficas</h2>';
   panel.append(force);
 
   refreshers.push(checkRow(force, 'Radial', params.radialEnabled.value > 0, (v) => params.radialEnabled.value = v ? 1 : 0, () => params.radialEnabled.value > 0));
   refreshers.push(rangeRow(force, 'radialStrength', state, 'radialStrength', -8, 8, 0.05, (v) => params.radialStrength.value = v, () => params.radialStrength.value));
+  
   refreshers.push(checkRow(force, 'Vórtice', params.vortexEnabled.value > 0, (v) => params.vortexEnabled.value = v ? 1 : 0, () => params.vortexEnabled.value > 0));
   refreshers.push(rangeRow(force, 'vortexStrength', state, 'vortexStrength', -8, 8, 0.05, (v) => params.vortexStrength.value = v, () => params.vortexStrength.value));
-  refreshers.push(checkRow(force, 'Drag', params.dragEnabled.value > 0, (v) => params.dragEnabled.value = v ? 1 : 0, () => params.dragEnabled.value > 0));
+  
+  refreshers.push(checkRow(force, 'Drag (Fricción)', params.dragEnabled.value > 0, (v) => params.dragEnabled.value = v ? 1 : 0, () => params.dragEnabled.value > 0));
   refreshers.push(rangeRow(force, 'dragCoefficient', state, 'dragCoefficient', 0, 1, 0.01, (v) => params.dragCoefficient.value = v, () => params.dragCoefficient.value));
-  refreshers.push(checkRow(force, 'Viento', params.windEnabled.value > 0, (v) => params.windEnabled.value = v ? 1 : 0, () => params.windEnabled.value > 0));
-  refreshers.push(rangeRow(force, 'wind.x', state, 'windX', -4, 4, 0.05, (v) => params.wind.value.x = v, () => params.wind.value.x));
-  refreshers.push(rangeRow(force, 'wind.y', state, 'windY', -4, 4, 0.05, (v) => params.wind.value.y = v, () => params.wind.value.y));
 
-  const style = document.createElement('div');
-  style.className = 'group';
-  style.innerHTML = '<h2>Estilo</h2>';
-  panel.append(style);
+  refreshers.push(checkRow(force, 'Curl Noise', params.curlEnabled.value > 0, (v) => params.curlEnabled.value = v ? 1 : 0, () => params.curlEnabled.value > 0));
+  refreshers.push(rangeRow(force, 'curlStrength', state, 'curlStrength', 0, 15, 0.1, (v) => params.curlStrength.value = v, () => params.curlStrength.value));
+  refreshers.push(rangeRow(force, 'curlFrequency', state, 'curlFrequency', 0.1, 5, 0.1, (v) => params.curlFrequency.value = v, () => params.curlFrequency.value));
 
-  refreshers.push(rangeRow(style, 'energy', state, 'energy', 0, 2.5, 0.01, (v) => params.energy.value = v, () => params.energy.value));
-  refreshers.push(rangeRow(style, 'quantizeAmount', state, 'quantizeAmount', 0, 1, 0.01, (v) => params.quantizeAmount.value = v, () => params.quantizeAmount.value));
-  refreshers.push(rangeRow(style, 'quantizeSegments', state, 'quantizeSegments', 3, 16, 1, (v) => params.quantizeSegments.value = v, () => params.quantizeSegments.value));
-  button(style, 'BOOM', () => { params.boomPulse.value = 1.0; });
+  // Nuevos controles en el panel
+  refreshers.push(checkRow(force, 'Pulso Rítmico', params.pulseEnabled.value > 0, (v) => params.pulseEnabled.value = v ? 1 : 0, () => params.pulseEnabled.value > 0));
+  refreshers.push(rangeRow(force, 'pulseStrength', state, 'pulseStrength', 0, 10, 0.1, (v) => params.pulseStrength.value = v, () => params.pulseStrength.value));
+  refreshers.push(rangeRow(force, 'pulseFrequency', state, 'pulseFrequency', 0.1, 10, 0.1, (v) => params.pulseFrequency.value = v, () => params.pulseFrequency.value));
+
+  refreshers.push(checkRow(force, 'Dispersión (Jitter)', params.jitterEnabled.value > 0, (v) => params.jitterEnabled.value = v ? 1 : 0, () => params.jitterEnabled.value > 0));
+  refreshers.push(rangeRow(force, 'jitterStrength', state, 'jitterStrength', 0, 5, 0.1, (v) => params.jitterStrength.value = v, () => params.jitterStrength.value));
 
   const tests = document.createElement('div');
   tests.className = 'group';
-  tests.innerHTML = '<h2>Pruebas de comportamiento</h2><p>Antes de pulsar una prueba, predice qué debería ocurrir.</p>';
+  tests.innerHTML = '<h2>Pruebas de comportamiento (LAB)</h2><p>Valida cada estado antes de performar.</p>';
   panel.append(tests);
-   for (const [id, label] of [
-    ['core', '1 · Núcleo'],
-    ['drift', '2 · Deriva'],
-    ['contract', '3 · Contracción'],
-    ['expand', '4 · Expansión'],
-    ['sharp', '5 · Torbellino agudo']
+  for (const [id, label] of [
+    ['act1', '1 · Acto I: Flujo Organizado'],
+    ['act2', '2 · Acto II: Acumulación Vibrante'],
+    ['act3', '3 · Acto III: Tensión y Pulso'],
+    ['act4', '4 · Acto IV: Ruptura Caótica'],
+    ['reset', '5 · Reset Limpio']
   ]) button(tests, label, () => onPreset(id));
 
   const actions = document.createElement('div');
