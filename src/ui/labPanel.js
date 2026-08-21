@@ -84,7 +84,10 @@ export function createLabPanel({ params, onReset, onPreset, onModeChange, onPaus
     vortexStrength: params.vortexStrength.value,
     dragCoefficient: params.dragCoefficient.value,
     windX: params.wind.value.x,
-    windY: params.wind.value.y
+    windY: params.wind.value.y,
+    energy: params.energy.value,
+    quantizeAmount: params.quantizeAmount.value,
+    quantizeSegments: params.quantizeSegments.value
   };
 
   refreshers.push(rangeRow(sim, 'timeScale', state, 'timeScale', 0, 2, 0.01, (v) => params.timeScale.value = v, () => params.timeScale.value));
@@ -106,16 +109,26 @@ export function createLabPanel({ params, onReset, onPreset, onModeChange, onPaus
   refreshers.push(rangeRow(force, 'wind.x', state, 'windX', -4, 4, 0.05, (v) => params.wind.value.x = v, () => params.wind.value.x));
   refreshers.push(rangeRow(force, 'wind.y', state, 'windY', -4, 4, 0.05, (v) => params.wind.value.y = v, () => params.wind.value.y));
 
+  const style = document.createElement('div');
+  style.className = 'group';
+  style.innerHTML = '<h2>Estilo</h2>';
+  panel.append(style);
+
+  refreshers.push(rangeRow(style, 'energy', state, 'energy', 0, 2.5, 0.01, (v) => params.energy.value = v, () => params.energy.value));
+  refreshers.push(rangeRow(style, 'quantizeAmount', state, 'quantizeAmount', 0, 1, 0.01, (v) => params.quantizeAmount.value = v, () => params.quantizeAmount.value));
+  refreshers.push(rangeRow(style, 'quantizeSegments', state, 'quantizeSegments', 3, 16, 1, (v) => params.quantizeSegments.value = v, () => params.quantizeSegments.value));
+  button(style, 'BOOM', () => { params.boomPulse.value = 1.0; });
+
   const tests = document.createElement('div');
   tests.className = 'group';
   tests.innerHTML = '<h2>Pruebas de comportamiento</h2><p>Antes de pulsar una prueba, predice qué debería ocurrir.</p>';
   panel.append(tests);
-  for (const [id, label] of [
-    ['inertia', '1 · Inercia'],
-    ['wind', '2 · Fuerza constante +X'],
-    ['attract', '3 · Atracción'],
-    ['repel', '4 · Repulsión'],
-    ['vortex', '5 · Vórtice']
+   for (const [id, label] of [
+    ['core', '1 · Núcleo'],
+    ['drift', '2 · Deriva'],
+    ['contract', '3 · Contracción'],
+    ['expand', '4 · Expansión'],
+    ['sharp', '5 · Torbellino agudo']
   ]) button(tests, label, () => onPreset(id));
 
   const actions = document.createElement('div');

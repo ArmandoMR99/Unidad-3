@@ -68,13 +68,30 @@ async function main() {
   const interactionPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   const hit = new THREE.Vector3();
 
-  addEventListener('pointermove', (event) => {
-    pointerNdc.x = (event.clientX / innerWidth) * 2 - 1;
-    pointerNdc.y = -(event.clientY / innerHeight) * 2 + 1;
-    raycaster.setFromCamera(pointerNdc, camera);
-    if (raycaster.ray.intersectPlane(interactionPlane, hit)) {
-      params.attractor.value.copy(hit);
-      attractorHelper.position.copy(hit);
+  addEventListener('keydown', (event) => {
+    //console.log('radial inverted', params.radialStrength.value);
+    if (event.repeat) return;
+    if (event.code === 'KeyP') setMode(mode === 'LAB' ? 'PERFORMANCE' : 'LAB');
+    if (event.code === 'KeyR') simulation.reset();
+    if (event.code === 'Digit1') applyPreset('inertia');
+    if (event.code === 'Digit2') applyPreset('wind');
+    if (event.code === 'Digit3') applyPreset('attract');
+    if (event.code === 'Digit4') applyPreset('repel');
+    if (event.code === 'Digit5') applyPreset('vortex');
+
+    if (event.code === 'Space') {
+      event.preventDefault();
+      //savedRadialStrength = params.radialStrength.value || 2.0;
+      savedRadialStrength = params.radialStrength.value;
+      savedRadialEnabled = params.radialEnabled.value;
+      params.radialEnabled.value = 1;
+      params.radialStrength.value = -(savedRadialStrength || 2.0);
+      //console.log('radial inverted', params.radialStrength.value);
+    }
+
+    // --- NUEVO: BOOM, impulso instantáneo ---
+    if (event.code === 'KeyB') {
+      params.boomPulse.value = 1.0;
     }
   });
 
@@ -84,34 +101,48 @@ async function main() {
   let savedRadialStrength = params.radialStrength.value;
   let savedRadialEnabled = params.radialEnabled.value;
 
-  const applyPreset = (id) => {
+    const applyPreset = (id) => {
     params.windEnabled.value = 0;
-    params.radialEnabled.value = 0;
-    params.vortexEnabled.value = 0;
-    params.dragEnabled.value = 0;
+    params.radialEnabled.value = 1;
+    params.vortexEnabled.value = 1;
+    params.dragEnabled.value = 1;
     params.wind.value.set(0, 0, 0);
-    params.initialSpeed.value = 0;
+    params.quantizeAmount.value = 0;
 
-    if (id === 'inertia') {
-      params.initialSpeed.value = 0.8;
-    } else if (id === 'wind') {
+    if (id === 'core') {
+      // Núcleo: estado hipnótico base
+      params.radialStrength.value = 1.6;
+      params.vortexStrength.value = 1.2;
+      params.dragCoefficient.value = 0.12;
+      params.energy.value = 1.0;
+    } else if (id === 'drift') {
+      // Deriva: viento domina, poca atracción/giro
       params.windEnabled.value = 1;
-      params.wind.value.set(1.5, 0, 0);
-    } else if (id === 'attract') {
-      params.radialEnabled.value = 1;
-      params.radialStrength.value = 3.0;
-    } else if (id === 'repel') {
-      params.radialEnabled.value = 1;
+      params.wind.value.set(1.2, 0.4, 0);
+      params.radialStrength.value = 0.4;
+      params.vortexStrength.value = 0.3;
+      params.dragCoefficient.value = 0.05;
+      params.energy.value = 0.8;
+    } else if (id === 'contract') {
+      // Contracción: colapso apretado
+      params.radialStrength.value = 4.5;
+      params.vortexStrength.value = 0.5;
+      params.dragCoefficient.value = 0.3;
+      params.energy.value = 1.2;
+    } else if (id === 'expand') {
+      // Expansión: repulsión, dispersión
       params.radialStrength.value = -3.0;
-    } else if (id === 'vortex') {
-      params.radialEnabled.value = 1;
+      params.vortexStrength.value = 0.3;
+      params.dragCoefficient.value = 0.06;
+      params.energy.value = 1.0;
+    } else if (id === 'sharp') {
+      // Torbellino agudo: vórtice fuerte + cuantizado
       params.radialStrength.value = 1.0;
-      params.vortexEnabled.value = 1;
       params.vortexStrength.value = 3.0;
-      params.dragEnabled.value = 1;
-      params.dragCoefficient.value = 0.08;
+      params.dragCoefficient.value = 0.1;
+      params.energy.value = 1.3;
+      params.quantizeAmount.value = 0.7;
     }
-    simulation.reset();
     panel?.refresh();
   };
 
@@ -148,11 +179,11 @@ async function main() {
     if (event.repeat) return;
     if (event.code === 'KeyP') setMode(mode === 'LAB' ? 'PERFORMANCE' : 'LAB');
     if (event.code === 'KeyR') simulation.reset();
-    if (event.code === 'Digit1') applyPreset('inertia');
-    if (event.code === 'Digit2') applyPreset('wind');
-    if (event.code === 'Digit3') applyPreset('attract');
-    if (event.code === 'Digit4') applyPreset('repel');
-    if (event.code === 'Digit5') applyPreset('vortex');
+    if (event.code === 'Digit1') applyPreset('core');
+    if (event.code === 'Digit2') applyPreset('drift');
+    if (event.code === 'Digit3') applyPreset('contract');
+    if (event.code === 'Digit4') applyPreset('expand');
+    if (event.code === 'Digit5') applyPreset('sharp');
 
     if (event.code === 'Space') {
       event.preventDefault();
@@ -180,9 +211,13 @@ async function main() {
 
   simulation.reset();
 
-  // FRAME LOOP ------------------------------------------------------------
+ // FRAME LOOP ------------------------------------------------------------
   renderer.setAnimationLoop(() => {
-    if (!paused) simulation.stepSimulation();
+    if (!paused) {
+      simulation.stepSimulation();
+      // El boom dura exactamente 1 frame: se consume y se apaga solo.
+      if (params.boomPulse.value > 0) params.boomPulse.value = 0;
+    }
     orbit.update();
     renderer.render(scene, camera);
   });
