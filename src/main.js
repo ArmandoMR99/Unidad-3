@@ -87,8 +87,7 @@ async function main() {
     radialStrength: params.radialStrength.value,
     pulseStrength: params.pulseStrength.value,
     jitterStrength: params.jitterStrength.value,
-    vortexStrength: params.vortexStrength.value,
-    goldFactor: params.goldFactor.value
+    vortexStrength: params.vortexStrength.value
   };
 
   const applyPreset = (id) => {
@@ -98,10 +97,7 @@ async function main() {
     params.pulseEnabled.value = 1;
     params.jitterEnabled.value = 1;
 
-    if (id === 'act1' || id === 'act2' || id === 'act3' || id === 'act4') {
-      targets.goldFactor = 0.0;
-      targets.vortexStrength = 0.0;
-    }
+    targets.vortexStrength = 0.0;
 
     if (id === 'act1') {
       targets.radialStrength = 2.5;
@@ -168,20 +164,29 @@ async function main() {
     if (event.code === 'KeyP') setMode(mode === 'LAB' ? 'PERFORMANCE' : 'LAB');
     if (event.code === 'KeyN') simulation.reset(); 
 
-    if (event.code === 'KeyQ') applyPreset('act1');
-    if (event.code === 'KeyW') applyPreset('act2');
-    if (event.code === 'KeyE') applyPreset('act3');
-    if (event.code === 'KeyR') applyPreset('act4');
-
+    if (event.code === 'KeyQ') {
+      applyPreset('act1');
+      params.particleColor.value.set('#00f0ff'); // Cyan
+    }
+    if (event.code === 'KeyW') {
+      applyPreset('act2');
+      params.particleColor.value.set('#b026ff'); // Violeta
+    }
+    if (event.code === 'KeyE') {
+      applyPreset('act3');
+      params.particleColor.value.set('#ff5500'); // Naranja
+    }
+    if (event.code === 'KeyR') {
+      applyPreset('act4');
+      params.particleColor.value.set('#00ff66'); // Verde
+    }
     if (event.code === 'KeyT') {
+      applyPreset('act4');
+      params.particleColor.value.set('#d4af37'); // Dorado
       params.radialEnabled.value = 1;
       targets.radialStrength = 1.5;
       params.curlEnabled.value = 1;
       targets.curlStrength = 15.0;
-      targets.curlFrequency = 0.6;
-      targets.dragCoefficient = 0.12;
-      targets.pulseStrength = 2.0;
-      targets.goldFactor = 1.0; // Pasa a dorado total
     }
 
     if (event.code === 'KeyY') {
@@ -228,8 +233,6 @@ async function main() {
     params.pulseStrength.value += (targets.pulseStrength - params.pulseStrength.value) * 0.03;
     params.jitterStrength.value += (targets.jitterStrength - params.jitterStrength.value) * 0.03;
     params.vortexStrength.value += (targets.vortexStrength - params.vortexStrength.value) * 0.03;
-    
-    params.goldFactor.value += (targets.goldFactor - params.goldFactor.value) * 0.03;
 
     renderer.render(fadePlane, camera);
 

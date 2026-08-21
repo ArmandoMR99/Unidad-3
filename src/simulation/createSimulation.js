@@ -106,22 +106,11 @@ export function createSimulation({ renderer, scene, params, count = 131072 }) {
   material.positionNode = positionBuffer.toAttribute();
   material.scaleNode = params.particleSize.mul(2.5);
 
-  // Colores aleatorios acotados (sin blanco) que transicionan a dorado con 'T'
+  // Color limpio y reactivo a la velocidad (sin blanco ni ruidos raros)
   material.colorNode = Fn(() => {
-    const r = hash(instanceIndex.add(uint(13)));
-    const g = hash(instanceIndex.add(uint(37)));
-    const b = hash(instanceIndex.add(uint(73)));
-    
-    // Escala y desplazamiento para evitar el blanco puro y los oscuros extremos
-    const randomColor = vec3(r, g, b).mul(0.6).add(0.2);
-
-    const baseColor = mix(randomColor, params.goldColor, params.goldFactor);
-
     const speed = velocityBuffer.toAttribute().length();
-    const sc = speed.div(params.maxSpeed).clamp(0.0, 1.0);
-    const mult = mix(0.5, 2.0, sc);
-
-    return vec4(baseColor.x.mul(mult), baseColor.y.mul(mult), baseColor.z.mul(mult), 1.0);
+    const t = speed.div(params.maxSpeed).clamp(0.0, 1.0);
+    return vec4(params.particleColor.mul(mix(0.6, 1.8, t)), 1.0);
   })();
 
   material.opacityNode = step(uv().xy.sub(0.5).length(), 0.5);

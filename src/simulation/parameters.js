@@ -37,8 +37,7 @@ export function createParameters() {
     jitterEnabled: uniform(0.0),
     jitterStrength: uniform(1.5),
 
-    // --- NUEVO: Control de colores aleatorios a Dorado con la tecla T ---
-    goldFactor: uniform(0.0),
-    goldColor: uniform(new THREE.Color('#d4af37'))
+    // Color global controlado por las teclas
+    particleColor: uniform(new THREE.Color('#00f0ff'))
   };
 }
