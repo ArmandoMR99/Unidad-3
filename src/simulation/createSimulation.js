@@ -104,13 +104,21 @@ export function createSimulation({ renderer, scene, params, count = 131072 }) {
   });
 
   material.positionNode = positionBuffer.toAttribute();
-  material.scaleNode = params.particleSize;
+  
+  // Tamaño más alto y notorio
+  material.scaleNode = params.particleSize.mul(2.5);
 
-  // --- NUEVO: Interpolación de colores dinámicos ---
+  // Colores aleatorios únicos por partícula usando 4 argumentos escalares (soluciona el error de TSL)
   material.colorNode = Fn(() => {
+    const r = hash(instanceIndex.add(uint(13)));
+    const g = hash(instanceIndex.add(uint(37)));
+    const b = hash(instanceIndex.add(uint(73)));
+
     const speed = velocityBuffer.toAttribute().length();
     const t = speed.div(params.maxSpeed).clamp(0.0, 1.0);
-    return vec4(mix(params.colorSlow, params.colorFast, t), 1.0);
+    const mult = mix(0.5, 2.0, t);
+
+    return vec4(r.mul(mult), g.mul(mult), b.mul(mult), 1.0);
   })();
 
   material.opacityNode = step(uv().xy.sub(0.5).length(), 0.5);
